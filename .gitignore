@@ -6,3 +6,6 @@ __pycache__/
 karz_server.db
 .playtest-data/
 .test-temp/
+Play Final Test.cmd
+polish_playtest.py
+tools/polish_playtest.py

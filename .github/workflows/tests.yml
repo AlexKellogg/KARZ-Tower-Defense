@@ -47,6 +47,3 @@ jobs:
 
       - name: Smoke test every screen
         run: python main.py --smoke
-
-      - name: Smoke test isolated playtest launcher
-        run: python -m tools.polish_playtest --smoke

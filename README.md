@@ -62,16 +62,20 @@ karz/            Game logic, UI, sprites, and shared account interfaces
 maps/            Artwork, Tiled layouts, and approved geometry overrides
 server/          Optional FastAPI server and database migrations
 tests/           Game, account, server, and migration tests
-tools/           Playtest launcher, balance report, exporters, legacy preview
-docs/            Playtest, development, map, and server guides
+tools/           Balance report, exporters, admin utility, legacy preview
+docs/            Balance, development, map, and server guides
 .github/         Automated test workflow
 ```
 
 - [Development and tests](docs/DEVELOPMENT.md)
 - [Maps and editing](docs/MAPS.md)
-- [Balance values and isolated playtesting](docs/PLAYTEST.md)
+- [Balance and gameplay reference](docs/BALANCE.md)
 - [Server and shared accounts](docs/SERVER.md)
 
-**Play Final Test.cmd** is a developer launcher with a separate admin test account and all maps unlocked. Use **Launch KARZ.cmd** for ordinary progression.
 
-Map layout and design: Reagan Moore.
+## Team
+
+- **Reagan Moore** — Team lead; map layout and design.
+- **Zlata** — Frontend.
+- **Alex** — Backend.
+- **Kaden** — Contributed to game logic.

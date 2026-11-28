@@ -1,10 +1,8 @@
-# Final polish local test
+# Balance and gameplay reference
 
-From the repository root, double-click **Play Final Test.cmd**, or run `python -m tools.polish_playtest`. This uses the Python environment in your normal KARZ checkout, but runs this separate copy. No server or login is required. All four maps are unlocked. Choose Normal to test balance; Sandbox has free towers.
+Use the normal game launcher described in the [README](../README.md). New accounts have regular-player progression.
 
-Your normal checkout, accounts, saves, and leaderboard are untouched. Test saves and run/checkpoint logs are stored in `.playtest-data/`.
-
-## Trial changes
+## Towers and progression
 
 | Tower | Purchase | Two upgrades | Role |
 | --- | ---: | --- | --- |
@@ -58,7 +56,6 @@ Please note the map, wave, tower mix, cash, and whether a loss felt caused by in
 
 Start a fresh run for this balance pass. Old checkpoints load but carry earlier income and may contain towers at positions or upgrade levels no longer available in a fresh game. These trial numbers are not a guarantee of balanced difficulty.
 
-The launcher records completed results and wave checkpoints in `.playtest-data/runs.jsonl`. Closing mid-wave resumes from the last saved wave checkpoint, not the exact closing instant.
 
 ## Final visual polish
 
