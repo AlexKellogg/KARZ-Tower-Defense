@@ -222,7 +222,8 @@ class SqlBackend(Backend):
 
         runs = select(AccountRow.username, RunRow.score, RunRow.time_seconds, RunRow.lives_lost, RunRow.waves_cleared,
                       RunRow.kills, RunRow.difficulty, RunRow.played_at, RunRow.id.label('run_id'),
-                      RunRow.account_id).where(RunRow.mode == mode).join(
+                      RunRow.account_id, (RunRow.won.is_(True) & (RunRow.lives_lost == 0) &
+                                         (RunRow.mode == 'regular')).label('flawless')).where(RunRow.mode == mode).join(
                           AccountRow, AccountRow.id == RunRow.account_id)
         if only_wins:
             runs = runs.where(RunRow.won.is_(True))
@@ -231,7 +232,7 @@ class SqlBackend(Backend):
         runs = runs.subquery()
         ranked = select(runs, func.row_number().over(partition_by=runs.c.account_id,
                                                      order_by=ordering(runs)).label('pick')).subquery()
-        query = (select(ranked.c.username, ranked.c[value_name], ranked.c.difficulty, ranked.c.played_at)
+        query = (select(ranked.c.username, ranked.c[value_name], ranked.c.difficulty, ranked.c.played_at, ranked.c.flawless)
                  .where(ranked.c.pick == 1).order_by(*ordering(ranked)).limit(limit))
         with self._session() as db:
             rows = db.execute(query).all()

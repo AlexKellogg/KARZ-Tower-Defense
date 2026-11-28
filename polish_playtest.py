@@ -57,8 +57,9 @@ def main():
                     g=app.current
                     assert g.session.awaiting_start
                     g.session.start_first_wave()
-                    spots=[((i%20+.5)*48,(i//20+.5)*48) for i,r in enumerate(g.map.roles) if r==2]
-                    for kind,(x,y) in zip(TOWER_TYPES,spots):
+                    for kind in TOWER_TYPES:
+                        x,y=next((x,y) for y in range(24,552,16) for x in range(24,936,16)
+                                 if g.map.can_place(x,y,16,g.footprints()))
                         g.towers.append(Tower(x,y,tower_type=kind))
                     app.run(frames=3)
             print('Playtest smoke passed: isolated account, map selector, all 4 maps and both modes, all tower types.')

@@ -44,12 +44,12 @@ class HardMapTests(unittest.TestCase):
         self.assertEqual(played, [(self.hard, {}), (self.hard, {'sandbox': True})])
 
     def test_tunnel_hides_entire_enemy_then_restores_it(self):
-        # Tunnel occupies column 12, rows 8 and 9 (1-based), y=[336,432).
+        # Visibility follows the painted tunnel mouths, not whole tile bounds.
         m = self.game.map
         self.game.draw_map(self.surface)
         baseline = pygame.image.tobytes(self.surface, 'RGB')
-        for y, visible in ((335.9, True), (336, False), (360, False),
-                           (384, False), (431.9, False), (432, True)):
+        for y, visible in ((340.9, True), (341, False), (360, False),
+                           (384, False), (413.9, False), (414, True)):
             enemy = SimpleNamespace(pos=(552, y), hp=30, max_hp=30)
             self.game.enemies = [enemy]
             self.assertEqual(m.enemy_visible(enemy.pos), visible)

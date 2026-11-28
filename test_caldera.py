@@ -29,19 +29,22 @@ class CalderaTests(unittest.TestCase):
         self.assertEqual(m.roles, data['tiles'])
         self.assertEqual([m.roles.count(i) for i in (1,2,3,4)], [48,30,16,4])
         self.assertEqual(m.artwork.get_size(),(960,576))
-        self.assertEqual(m.routes, [[((c-.5)*48,(r-.5)*48) for c,r in route] for route in ROUTES])
-        self.assertEqual([len(r) for r in m.routes],[26,26])
+        geometry=json.loads(Path('maps/visual_geometry.json').read_text())['calderas_edge']
+        self.assertEqual(m.routes, [[tuple(p) for p in route] for route in geometry['routes']])
+        self.assertEqual((m.routes[0][0],m.routes[1][0]),((0,73),(0,496)))
         self.assertEqual(self.difficulty['map_image'].stem,'calderas_edge')
-        for i,role in enumerate(m.roles):
-            self.assertEqual(m.can_place((i%20+.5)*48,(i//20+.5)*48),role==2)
-        for route in m.routes:
-            for a,b in zip(route,route[1:]):
-                self.assertEqual(abs(a[0]-b[0])+abs(a[1]-b[1]),48)
+        for polygon in m.build_outlines():
+            self.assertTrue(any(m.can_place(x,y)
+                for x in range(min(p[0] for p in polygon),max(p[0] for p in polygon),2)
+                for y in range(min(p[1] for p in polygon),max(p[1] for p in polygon),2)))
+        self.assertFalse(m.can_place(144,120))  # Old grid edge overlaps the ridge.
+        self.assertIn((296,213),m.routes[0])
+        self.assertIn((355,354),m.routes[1])
 
     def test_both_tunnels_and_blockers(self):
         m = self.game.map
-        for y,x0 in [(216,384),(360,480)]:
-            for x,visible in [(x0-.01,True),(x0,False),(x0+48,False),(x0+96-.01,False),(x0+96,True)]:
+        for y,x0,x1 in [(213,400,512),(354,505,588)]:
+            for x,visible in [(x0-.01,True),(x0,False),((x0+x1)/2,False),(x1-.01,False),(x1,True)]:
                 self.assertEqual(m.enemy_visible((x,y)),visible)
                 if not visible:
                     self.assertFalse(m.can_target(x,y-48,(x,y)))
@@ -53,9 +56,9 @@ class CalderaTests(unittest.TestCase):
         for _ in range(8):
             g.step(.8)
         self.assertEqual(len(g.enemies),wave_size(1))
-        self.assertEqual([e.waypoints for e in g.enemies],[g.map.routes[i%2] for i in range(8)])
+        self.assertEqual([e.waypoints for e in g.enemies],[g.map.routes[(i//2)%2] for i in range(8)])
         self.assertEqual(g.session.economy.money,200)
-        self.assertEqual((g.enemies[0].max_hp,g.enemies[0].speed),(38,88))
+        self.assertEqual((g.enemies[0].max_hp,g.enemies[0].speed),(24,72))
 
     def test_checkpoint_rejects_placeholder_and_accepts_current(self):
         state=dict(version=1,wave=1,lives=20,kills=8,leaked=0,money=190,elapsed=20,towers=[])

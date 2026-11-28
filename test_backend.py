@@ -131,6 +131,16 @@ class UnlockTests(BackendTestCase):
 
 
 class LeaderboardTests(BackendTestCase):
+    def test_gold_marker_requires_the_listed_run_to_be_flawless(self):
+        self.backend.record_run(self.zlata,run('Easy',score=100,lives_lost=0))
+        self.assertTrue(self.backend.leaderboard('score')[0].flawless)
+        # A later higher-score win with leaks must not inherit another run's gold.
+        self.backend.record_run(self.zlata,run('Easy',score=200,lives_lost=1))
+        self.assertFalse(self.backend.leaderboard('score')[0].flawless)
+        self.assertTrue(self.backend.leaderboard('lives')[0].flawless)
+        self.backend.record_run(self.zlata,RunResult('Easy',True,300,60,0,5,20,sandbox=True))
+        self.assertFalse(self.backend.leaderboard('score',mode='sandbox')[0].flawless)
+
     def add_player(self, i):
         return self.backend.sign_up(f'Player {i}', f'player{i}', f'p{i}@example.com', 'password123')
 

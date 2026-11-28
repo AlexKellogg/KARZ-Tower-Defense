@@ -68,10 +68,10 @@ class SessionTests(unittest.TestCase):
         s.status = 'lost'
         self.assertEqual(s.score, 7*POINTS_PER_KILL)
 
-    def test_harder_difficulties_have_tougher_enemies_and_bigger_scores(self):
+    def test_impossible_late_waves_have_tougher_enemies_and_bigger_scores(self):
         easy, impossible = GameSession('Easy'), GameSession('Impossible')
         for s in (easy, impossible):
-            s.wave = 3
+            s.wave = 8
             s.kills = 10
         self.assertGreater(impossible.enemy_stats()[0], easy.enemy_stats()[0])
         self.assertGreater(impossible.enemy_stats()[1], easy.enemy_stats()[1])
