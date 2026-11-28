@@ -15,10 +15,10 @@ def main():
         os.environ['SDL_VIDEODRIVER'] = 'dummy'
         os.environ['SDL_AUDIODRIVER'] = 'dummy'
     import pygame
-    from backend import RunResult
-    from game_screen import DIFFICULTIES
-    from local_backend import LocalBackend
-    from screens import (AchievementsScreen, AdminScreen, App, HomeScreen, LeaderboardScreen, MapSelectScreen, SettingsScreen,
+    from karz.backend import RunResult
+    from karz.game_screen import DIFFICULTIES
+    from karz.local_backend import LocalBackend
+    from karz.screens import (AchievementsScreen, AdminScreen, App, HomeScreen, LeaderboardScreen, MapSelectScreen, SettingsScreen,
                          SignUpScreen)
     pygame.init()
     try:
@@ -51,7 +51,7 @@ def main():
                 backend.close()
             print('Smoke test complete: every screen rendered.')
         elif args.server and not args.offline:
-            from remote_backend import RemoteBackend
+            from karz.remote_backend import RemoteBackend
             backend = RemoteBackend(args.server)
             try:
                 App(backend).run()
