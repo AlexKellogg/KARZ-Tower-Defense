@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from backend import LEADERBOARD_SIZE, AccessDenied, AccountError, RunResult
+from karz.backend import LEADERBOARD_SIZE, AccessDenied, AccountError, RunResult
 from server.sql_backend import DEFAULT_URL, SqlBackend
 
 

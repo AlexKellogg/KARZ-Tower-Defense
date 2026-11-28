@@ -10,10 +10,10 @@ from sqlalchemy import (Boolean, Float, ForeignKey, Integer, LargeBinary, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
 
-from backend import (DIFFICULTY_NAMES, LEADERBOARD_KINDS, LEADERBOARD_SIZE, MODES, ROLES, AccessDenied, Account,
+from karz.backend import (DIFFICULTY_NAMES, LEADERBOARD_KINDS, LEADERBOARD_SIZE, MODES, ROLES, AccessDenied, Account,
                      AccountError, AccountSummary, Backend, LeaderboardEntry, achievement_ids, checkpoint_json,
                      unlocked_for)
-from local_backend import EMAIL_RE, MIN_PASSWORD, _hash
+from karz.local_backend import EMAIL_RE, MIN_PASSWORD, _hash
 from server.migrate import upgrade_database
 
 DEFAULT_URL = 'sqlite:///karz_server.db'

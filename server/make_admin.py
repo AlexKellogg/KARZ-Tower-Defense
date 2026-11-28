@@ -1,7 +1,7 @@
 import argparse
 import os
 
-from backend import AccountError
+from karz.backend import AccountError
 from server.sql_backend import DEFAULT_URL, SqlBackend
 
 
