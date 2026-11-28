@@ -512,11 +512,15 @@ class LeaderboardScreen:
                 ui.text(screen, str(entry.rank), 10, ui.WHITE, (180, y+7), bold=True, anchor='center')
             else:
                 ui.text(screen, str(entry.rank), 12, ui.MUTED, (180, y+7), anchor='center')
-            ui.text(screen, entry.username, 12, ui.NAVY, (214, y), bold=mine)
+            if entry.flawless:
+                ui.rounded(screen,(209,y-1,min(245,ui.text_width(entry.username,12,True)+12),16),
+                           (255,247,214),4,(191,145,42),1)
+            ui.text(screen, entry.username, 12, ui.NAVY, (214, y), bold=mine or entry.flawless)
             ui.text(screen, self.value(entry), 12, ui.NAVY, (470, y), bold=True)
             ui.text(screen, entry.difficulty, 12, DIFFICULTY_STYLE[entry.difficulty][0], (586, y), bold=True)
             ui.text(screen, entry.played_at[:10], 12, ui.MUTED, (700, y))
         ui.text(screen, f'Top {LEADERBOARD_SIZE} players, best result each', 11, ui.MUTED, (794, 612), anchor='topright')
+        ui.text(screen,'Gold name border: victory with no lives lost',11,(176,128,30),(166,612))
 
 
 class AchievementsScreen:

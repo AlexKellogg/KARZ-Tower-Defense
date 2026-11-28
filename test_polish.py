@@ -34,7 +34,7 @@ class PolishLogicTests(unittest.TestCase):
         for sandbox in (False,True):
             s=GameSession('Easy',sandbox=sandbox);s.wave=5;s.waves_cleared=4
             s.update(.01,0)
-            self.assertEqual(s.economy.money,150 if sandbox else 170)
+            self.assertEqual(s.economy.money,150 if sandbox else 190)
         s=GameSession('Hard');s.status='lost';s.wave=1;s.update(.1,0)
         self.assertEqual(s.economy.money,180)
 
@@ -42,8 +42,8 @@ class PolishLogicTests(unittest.TestCase):
         for name,cash in [('Hard',180),('Impossible',200)]:
             s=GameSession(name)
             self.assertEqual(s.economy.money,cash)
-            self.assertEqual(s.enemy_stats(1),(38,88))
-            self.assertEqual(s.enemy_stats(10),(96,88))
+            self.assertEqual(s.enemy_stats(1),(24,72) if name=='Impossible' else (38,88))
+            self.assertEqual(s.enemy_stats(10),(112,98) if name=='Impossible' else (96,88))
         self.assertEqual(GameSession('Easy').enemy_stats(1),(24,80))
         self.assertEqual(GameSession('Medium').enemy_stats(1),(34,88))
 
@@ -73,7 +73,7 @@ class PolishLogicTests(unittest.TestCase):
         t.update(.01,enemies,lambda e:False)
         self.assertEqual(t.last_hits,[])
 
-    def test_type_costs_upgrades_and_full_refunds(self):
+    def test_type_costs_upgrades_and_partial_refunds(self):
         for kind,spec in TOWER_TYPES.items():
             e=Economy(starting_money=1000);t=Tower(0,0,tower_type=kind)
             e.spend(spec.cost)
@@ -81,7 +81,8 @@ class PolishLogicTests(unittest.TestCase):
                 self.assertEqual(e.upgrade_cost(t),cost)
                 e.spend(cost);t.upgrade()
             self.assertIsNone(e.upgrade_cost(t))
-            e.refund(e.tower_refund(t));self.assertEqual(e.money,1000)
+            paid=t.spec.cost+sum(t.spec.upgrade_costs)
+            e.refund(e.tower_refund(t));self.assertEqual(e.money,1000-paid+int(paid*.75))
 
 
 class PolishScreenTests(unittest.TestCase):
@@ -133,7 +134,7 @@ class PolishScreenTests(unittest.TestCase):
         g.enemies=visible+[hidden];g.towers=[Tower(456,312,tower_type='mortar')]
         g.step(.01)
         self.assertEqual(g.session.kills,2)
-        self.assertEqual(g.session.economy.money,190)
+        self.assertEqual(g.session.economy.money,188)
         self.assertEqual(hidden.hp,10)
         g.step(.01);self.assertEqual(g.session.kills,2)
 

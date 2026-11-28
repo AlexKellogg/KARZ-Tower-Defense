@@ -15,6 +15,12 @@ BASE_SPEED = 80
 POINTS_PER_KILL = 10
 MONEY_PER_KILL = 5
 WAVE_CLEAR_BONUS = 20
+
+
+def wave_clear_bonus(wave):
+    return WAVE_CLEAR_BONUS + 5*max(0,wave-1)
+
+
 STARTING_CASH = {'Easy':150, 'Medium':150, 'Hard':180, 'Impossible':200}
 POINTS_PER_LIFE_LEFT = 25
 SPEEDS = (1, 2, 3)
@@ -45,8 +51,35 @@ RULES = {
 }
 
 
+IMPOSSIBLE_PROGRESSION = (
+    (24,72), (28,74), (34,78), (42,82), (52,88),
+    (60,90), (70,92), (82,94), (96,96), (112,98),
+)
+
+
+def regular_enemy_stats(difficulty, wave):
+    if difficulty == 'Impossible':
+        hp,speed = IMPOSSIBLE_PROGRESSION[max(0,min(wave-1,9))]
+        extra = max(0,wave-10)
+        return hp+30*extra,min(140,speed+2*extra)
+    rules = RULES[difficulty]
+    return round((BASE_HP+HP_PER_WAVE*wave)*rules.hp_multiplier),BASE_SPEED*rules.speed_multiplier
+
+
 def wave_size(wave):
     return 6+2*wave
+
+
+def spawn_gap(wave, difficulty='Easy'):
+    # Keep each same-lane pair 36-44 pixels apart. Caldera alternates pairs,
+    # giving the opposite lane a short recovery window without extra traffic.
+    spacing = 40 if wave <= 2 else (36,44,40)[(wave-1)%3]
+    _,speed = regular_enemy_stats(difficulty,wave)
+    return spacing/speed
+
+
+def spawn_lane_for(index, lanes, boss=False):
+    return index % lanes if boss else (index//2) % lanes
 
 
 def format_time(seconds):
@@ -59,7 +92,8 @@ class GameSession:
         self.difficulty = difficulty
         self.sandbox = sandbox
         self.rules = RULES[difficulty]
-        self.economy = Economy(sandbox=sandbox,starting_money=STARTING_CASH[difficulty])
+        self.economy = Economy(sandbox=sandbox,starting_money=STARTING_CASH[difficulty],
+                               sell_rate=.75 if difficulty in ('Easy','Medium') else .5)
         self.awaiting_start = manual_start
         self.clear_wave = self.rules.clear_wave
         self.lives = STARTING_LIVES
@@ -101,6 +135,19 @@ class GameSession:
             self.awaiting_start = False
             self.break_timer = 0.0
 
+    def upgrade_unlock_wave(self, tower):
+        return 0 if self.sandbox or not tower.can_upgrade else (2,4)[tower.level]
+
+    def can_upgrade(self, tower):
+        return tower.can_upgrade and self.waves_cleared >= self.upgrade_unlock_wave(tower)
+
+    @property
+    def sell_rate(self):
+        return 1.0 if self.wave == 0 else self.economy.sell_rate
+
+    def tower_refund(self, tower):
+        return self.economy.tower_refund(tower,rate=self.sell_rate)
+
     @property
     def finished(self):
         return self.status != 'playing'
@@ -109,10 +156,11 @@ class GameSession:
     def between_waves(self):
         return not self.finished and self.to_spawn == 0 and self.wave == self.waves_cleared
 
-    def enemy_stats(self, wave=None):
+    def enemy_stats(self, wave=None, boss=False):
         wave = self.wave if wave is None else wave
-        hp = round((BASE_HP+HP_PER_WAVE*wave)*self.rules.hp_multiplier)
-        return hp, BASE_SPEED*self.rules.speed_multiplier
+        if boss:
+            return round((BASE_HP+HP_PER_WAVE*wave)*self.rules.hp_multiplier),BASE_SPEED*self.rules.speed_multiplier
+        return regular_enemy_stats(self.difficulty,wave)
 
     def next_wave(self):
         upcoming = self.wave+1
@@ -131,13 +179,13 @@ class GameSession:
             while self.to_spawn > 0 and self.spawn_timer <= 0:
                 spawns.append(self.enemy_stats())
                 self.to_spawn -= 1
-                self.spawn_timer += SPAWN_GAP
+                self.spawn_timer += spawn_gap(self.wave,self.difficulty)
         elif enemies_alive == 0:
             if self.wave > self.waves_cleared:
                 self.waves_cleared = self.wave
                 if not self.sandbox:
                     # Completion grants recovery money, not kill-earned achievement progress.
-                    self.economy.money += WAVE_CLEAR_BONUS
+                    self.economy.money += wave_clear_bonus(self.wave)
                 self.break_timer = WAVE_BREAK
                 if not self.sandbox and self.waves_cleared == self.clear_wave:
                     self.status = 'won'
@@ -149,23 +197,23 @@ class GameSession:
                 self.spawn_timer = 0.0
         return spawns
 
-    def enemy_killed(self):
+    def enemy_killed(self, reward=MONEY_PER_KILL):
         if not self.finished:
             self.kills += 1
-            self.economy.earn(MONEY_PER_KILL)
+            self.economy.earn(reward)
 
     def skip_break(self):
         self.start_first_wave()
         if self.between_waves:
             self.break_timer = 0.0
 
-    def enemy_leaked(self):
+    def enemy_leaked(self, boss=False):
         if self.finished:
             return
         self.leaked += 1
         if self.sandbox:
             return
-        self.lives = max(0, self.lives-1)
+        self.lives = 0 if boss else max(0, self.lives-1)
         if self.lives == 0:
             self.status = 'lost'
 

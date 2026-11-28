@@ -35,10 +35,10 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(economy.upgrade_cost(tower), 40)
         tower.upgrade()
         self.assertEqual(economy.upgrade_cost(tower), 70)
-        self.assertEqual(economy.tower_refund(tower), 90)
+        self.assertEqual(economy.tower_refund(tower), 67)
         tower.upgrade()
         self.assertIsNone(economy.upgrade_cost(tower))
-        self.assertEqual(economy.tower_refund(tower), 160)
+        self.assertEqual(economy.tower_refund(tower), 120)
 
     def test_sandbox_does_not_change_balance(self):
         economy = Economy(sandbox=True)

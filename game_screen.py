@@ -6,10 +6,11 @@ import pygame
 import ui
 from achievements import AchievementTracker
 from backend import DIFFICULTY_NAMES, ScoreQueued
-from enemy import PlaceholderEnemy
-from game_session import GameClock, GameSession, WAVE_CLEAR_BONUS, format_time
+from enemy import PlaceholderEnemy, encounter_type, wave_description, BOSS_NAMES
+from car_sprites import draw_car
+from game_session import GameClock, GameSession, wave_clear_bonus, wave_size, spawn_lane_for, format_time
 from map_runtime import load_map
-from tower import BASE_TOWER_LEVELS, TOWER_TYPES, Tower
+from tower import BASE_TOWER_LEVELS, TOWER_TYPES, TARGET_PRIORITIES, Tower
 
 MAP_DIRECTORY = Path(__file__).parent/'maps'
 MAP_PATH = MAP_DIRECTORY/'desert_highway.tmx'
@@ -71,13 +72,32 @@ def draw_tower(surface, tower, selected):
         pygame.draw.polygon(surface,TOWER_DARK,_polygon(x,y,r+P(2),6,pi/6))
         pygame.draw.polygon(surface,color,_polygon(x,y,r-P(3),6,pi/6))
         if tower.tower_type == 'cryo':
+            if level >= 1:
+                for sx in (-1,1):
+                    pygame.draw.polygon(surface,(168,241,255),[(x+sx*P(7),y-P(10)),
+                        (x+sx*P(12),y-P(3)),(x+sx*P(10),y+P(8)),(x+sx*P(5),y+P(2))])
+            if level == 2:
+                pygame.draw.circle(surface,(225,251,255),(x,y),P(12),P(2))
+                for cx,cy in _polygon(x,y,P(13),4,pi/4):
+                    pygame.draw.polygon(surface,(170,232,255),_polygon(cx,cy,P(4),4))
             for k in range(3):
                 angle=k*pi/3
                 dx,dy=cos(angle)*P(9),sin(angle)*P(9)
                 pygame.draw.line(surface,(235,255,255),(x-dx,y-dy),(x+dx,y+dy),P(2))
         else:
-            pygame.draw.circle(surface,TOWER_DARK,(x,y),P(9))
-            pygame.draw.circle(surface,(12,18,24),(x,y-P(2)),P(5))
+            if level == 0:
+                pygame.draw.circle(surface,TOWER_DARK,(x,y),P(9))
+                pygame.draw.circle(surface,(12,18,24),(x,y-P(2)),P(5))
+            elif level == 1:
+                for offset in (-6,6):
+                    pygame.draw.circle(surface,TOWER_METAL,(x+P(offset),y),P(7))
+                    pygame.draw.circle(surface,(12,18,24),(x+P(offset),y-P(2)),P(4))
+            else:
+                pygame.draw.polygon(surface,(255,206,111),_polygon(x,y,P(15),8,pi/8),P(2))
+                pygame.draw.circle(surface,TOWER_METAL,(x,y),P(11))
+                pygame.draw.circle(surface,(12,18,24),(x,y-P(2)),P(8))
+                for cx,cy in _polygon(x,y,P(14),4,pi/4):
+                    pygame.draw.circle(surface,(255,225,154),(cx,cy),P(2))
         for i in range(tower.level+1):
             pygame.draw.circle(surface,(255,245,220),(x+P(i*7-tower.level*3.5),y+r+P(4)),P(2))
         if selected:
@@ -169,6 +189,8 @@ class GameScreen:
         self.speed_button = pygame.Rect(620, 700, 50, 44)
         self.shop_buttons = {kind:pygame.Rect(12+i*242,584,232,56) for i,kind in enumerate(TOWER_TYPES)}
         self.start_button = pygame.Rect(738,584,210,56)
+        self.priority_buttons = {mode: pygame.Rect(70+i*83,750,79,26)
+                                 for i,mode in enumerate(TARGET_PRIORITIES)}
         self.levels_button = ui.Button((330, 418, 142, 44), 'Levels', 'secondary')
         self.again_button = ui.Button((488, 418, 142, 44), 'Play again')
         self.restart(resume)
@@ -206,10 +228,14 @@ class GameScreen:
 
     @staticmethod
     def rebuild_tower(data):
-        tower = Tower(float(data['x']), float(data['y']), TOWER_RADIUS,tower_type=data.get('type','cannon'))
+        tower = Tower(float(data['x']), float(data['y']), TOWER_RADIUS,
+                      tower_type=data.get('type','cannon'), priority=data.get('priority','first'))
         for _ in range(int(data['level'])):
             if tower.can_upgrade:
                 tower.upgrade()
+        # Legacy saves used the previous Cannon upgrade prices.
+        legacy_costs = (40,70) if tower.tower_type == 'cannon' else tower.spec.upgrade_costs
+        tower.invested = data.get('invested',tower.spec.cost+sum(legacy_costs[:tower.level]))
         return tower
 
     def checkpoint(self):
@@ -217,7 +243,7 @@ class GameScreen:
             return
         state = {**self.session.snapshot(),
                  'towers': [{'x': round(t.x, 1), 'y': round(t.y, 1), 'level': t.level,
-                             'type':t.tower_type} for t in self.towers]}
+                            'type':t.tower_type, 'priority':t.priority, 'invested':t.invested} for t in self.towers]}
         if self.difficulty['name'] == 'Impossible':
             state['map_id'] = 'calderas_edge-v1'
         self.saved_wave = self.session.waves_cleared
@@ -247,6 +273,9 @@ class GameScreen:
 
     def try_upgrade(self):
         if self.selected is None:
+            return
+        if not self.session.can_upgrade(self.selected):
+            self.feedback = f'Clear wave {self.session.upgrade_unlock_wave(self.selected)} to unlock this upgrade.'
             return
         cost = self.session.economy.upgrade_cost(self.selected)
         if cost is not None and self.session.economy.spend(cost):
@@ -302,8 +331,13 @@ class GameScreen:
                 self.clock.cycle_speed()
             elif event.key == pygame.K_b:
                 self.show_zones = not self.show_zones
-            elif event.key == pygame.K_u:
+            elif event.key == pygame.K_q:
                 self.try_upgrade()
+            elif event.key in (pygame.K_e, pygame.K_r) and self.selected is not None:
+                index = TARGET_PRIORITIES.index(self.selected.priority)
+                step = -1 if event.key == pygame.K_e else 1
+                self.selected.priority = TARGET_PRIORITIES[(index+step) % len(TARGET_PRIORITIES)]
+                self.selected.target = None
             elif event.key in (pygame.K_1,pygame.K_2,pygame.K_3):
                 self.build_type = tuple(TOWER_TYPES)[event.key-pygame.K_1]
                 self.selected = None
@@ -312,9 +346,10 @@ class GameScreen:
                 self.session.start_first_wave()
             elif event.key == pygame.K_n and self.sandbox:
                 self.session.skip_break()
-            elif event.key == pygame.K_z and self.towers:
-                removed = self.towers.pop()
-                self.session.economy.refund(self.session.economy.tower_refund(removed))
+            elif event.key == pygame.K_z and self.selected is not None:
+                removed = self.selected
+                self.towers.remove(removed)
+                self.session.economy.refund(self.session.tower_refund(removed))
                 self.money_changed()
                 if removed is self.selected:
                     self.selected = None
@@ -323,6 +358,12 @@ class GameScreen:
             self.build_type = None
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             x, y = event.pos
+            if self.selected is not None:
+                for mode,rect in self.priority_buttons.items():
+                    if rect.collidepoint(x,y):
+                        self.selected.priority = mode
+                        self.selected.target = None
+                        return
             for kind,rect in self.shop_buttons.items():
                 if rect.collidepoint(x,y):
                     self.build_type=kind
@@ -373,21 +414,26 @@ class GameScreen:
             if self.spawn_wave != self.session.wave:
                 self.spawn_wave = self.session.wave
                 self.spawn_lane = 0
-            route = self.map.routes[self.spawn_lane % len(self.map.routes)]
+            kind = encounter_type(self.session.wave,self.spawn_lane,wave_size(self.session.wave),self.difficulty['name'])
+            if kind in BOSS_NAMES:
+                hp,speed = self.session.enemy_stats(boss=True)
+            route = self.map.routes[spawn_lane_for(self.spawn_lane,len(self.map.routes),boss=kind=='siege')]
             self.spawn_lane += 1
-            self.enemies.append(PlaceholderEnemy(route, hp=hp, speed=speed))
+            boss_hp = 250 if kind == 'siege' and self.difficulty['name'] == 'Impossible' else None
+            self.enemies.append(PlaceholderEnemy(route, hp=hp, speed=speed,car_type=kind,boss_hp=boss_hp))
         if self.session.waves_cleared > self.tracked_wave:
             self.tracked_wave = self.session.waves_cleared
             self.award(self.tracker.wave_cleared(self.tracked_wave))
             if not self.sandbox:
-                self.feedback=f'Wave {self.tracked_wave} cleared: +${WAVE_CLEAR_BONUS} bonus.'
+                self.feedback=f'Wave {self.tracked_wave} cleared: +${wave_clear_bonus(self.tracked_wave)} bonus.'
         if self.session.waves_cleared > self.saved_wave:
             self.checkpoint()
         for enemy in self.enemies:
             enemy.update(dt)
         for tower in self.towers:
             hit = tower.update(dt, self.enemies,
-                               lambda enemy, t=tower: self.map.can_target(t.x, t.y, enemy.pos))
+                               lambda enemy, t=tower: self.map.can_target(
+                                   t.x, t.y, enemy.pos, indirect=t.tower_type == 'mortar'))
             if hit is not None:
                 muzzle = (tower.x+tower.aim[0]*(TOWER_RADIUS+6), tower.y+tower.aim[1]*(TOWER_RADIUS+6))
                 if tower.tower_type == 'mortar':
@@ -397,11 +443,13 @@ class GameScreen:
                                        (100,225,255) if tower.tower_type=='cryo' else (255,235,140)])
                 for victim in tower.last_hits:
                     if victim.hp == 0:
-                        self.session.enemy_killed()
+                        self.session.enemy_killed(victim.reward)
                         self.money_changed()
         for enemy in self.enemies:
             if enemy.reached_end:
-                self.session.enemy_leaked()
+                self.session.enemy_leaked(boss=enemy.is_boss)
+                if enemy.is_boss and not self.sandbox:
+                    self.save_note = 'A boss escaped.'
         self.enemies = [e for e in self.enemies if e.alive]
         for shot in self.shots:
             shot[2] -= dt
@@ -418,9 +466,10 @@ class GameScreen:
         screen.blit(self.art, (0, 0))
         if self.show_zones:
             overlay = pygame.Surface((P(MAP_SIZE[0]), P(MAP_SIZE[1])), pygame.SRCALPHA)
-            for i, role in enumerate(self.map.roles):
-                if role == 2:
-                    pygame.draw.rect(overlay, (30, 170, 100, 75), ui.scaled((i % 20*48, i//20*48, 48, 48)))
+            for points in self.map.build_outlines():
+                vertices=[(P(x),P(y)) for x,y in points]
+                pygame.draw.polygon(overlay,(30,170,100,55),vertices)
+                pygame.draw.polygon(overlay,(130,235,175,150),vertices,P(1))
             screen.blit(overlay, (0, 0))
         if self.selected is not None:
             draw_range(screen, self.selected.x, self.selected.y, self.selected.stats.range, (255, 255, 255))
@@ -428,8 +477,7 @@ class GameScreen:
             if not self.map.enemy_visible(enemy.pos):
                 continue
             ex, ey = enemy.pos
-            pygame.draw.circle(screen, (35, 30, 25), (P(ex+2), P(ey+3)), P(9))
-            pygame.draw.circle(screen, (100,220,245) if getattr(enemy,'slow_remaining',0)>0 else (232,78,53), (P(ex), P(ey)), P(8))
+            draw_car(screen,enemy,P(960)/960)
             pygame.draw.rect(screen, (60, 20, 20), ui.scaled((ex-9, ey-15, 18, 4)))
             pygame.draw.rect(screen, (90, 220, 110), (P(ex-9), P(ey-15), P(18*enemy.hp/enemy.max_hp), P(4)))
         for tower in self.towers:
@@ -453,7 +501,7 @@ class GameScreen:
             draw_tower(screen,demo,False)
             price='Free' if self.sandbox else f'${spec.cost}'
             ui.text(screen,f'{i+1}  {spec.name}  {price}',16,colors[kind] if affordable else (160,160,160),(rect.x+50,rect.y+8),bold=True)
-            tag={'cannon':'Single target','cryo':'Slow + low damage','mortar':'Area damage'}[kind]
+            tag={'cannon':'Single target','cryo':'Slow + low damage','mortar':'Splash over obstacles'}[kind]
             ui.text(screen,tag if affordable else 'Not enough money',12,(210,210,210),(rect.x+50,rect.y+32))
         ready=s.awaiting_start and self.result is None
         ui.rounded(screen,self.start_button,(57,124,82) if ready else (38,42,49),8)
@@ -477,40 +525,68 @@ class GameScreen:
                 if nxt.splash_radius:detail+=f', splash {nxt.splash_radius:g}'
             else:
                 detail='Maximum level reached.'
+            if self.selected.can_upgrade and not s.can_upgrade(self.selected):
+                detail=f'Upgrade locked until wave {s.upgrade_unlock_wave(self.selected)} is cleared.  '+detail
+            detail += f' | Sell: ${s.tower_refund(self.selected)} ({int(s.sell_rate*100)}%)'
         else:
             spec=TOWER_TYPES.get(self.build_type)
             info=f'Building {spec.name}: {spec.description}' if spec else 'Placement canceled. Select a tower type or press 1 / 2 / 3.'
-            detail=self.feedback or 'All towers need line of sight. Enemies inside tunnels are protected.'
+            detail=self.feedback or 'Cars: red standard | blue fast (wave 3+) | purple heavy (wave 5+). Tunnels protect cars.'
         ui.text(screen,info,14,(230,228,220),(18,648))
         ui.text(screen,detail,13,(190,200,210),(18,673))
-        ui.text(screen,'1/2/3: tower type   Right-click: cancel   U: upgrade   Z: full refund   B: zones   Space: pause   F: speed',12,(180,185,194),(18,754))
+        if self.selected is not None:
+            ui.text(screen,'Target:',13,(210,215,225),(18,756))
+            descriptions = {'first':'Closest to exit', 'last':'Farthest from exit',
+                            'near':'Closest to tower', 'far':'Farthest from tower',
+                            'random':'Random each shot', 'strongest':'Highest current HP',
+                            'weakest':'Lowest current HP'}
+            for mode,rect in self.priority_buttons.items():
+                active = mode == self.selected.priority
+                ui.rounded(screen,rect,(54,110,140) if active else (45,49,57),5)
+                ui.text(screen,mode.title(),13,(245,245,240),rect.center,anchor='center',bold=active)
+            ui.text(screen,descriptions[self.selected.priority],11,(190,200,210),(662,756))
+            ui.text(screen,'Q:up  Z:sell  E/R:target',11,(190,200,210),(810,756))
+        else:
+            ui.text(screen,'1/2/3: tower type   Q: upgrade   Z: sell selected   E/R: target   B: zones   Space: pause   F: speed',12,(180,185,194),(18,754))
         self.draw_controls(screen, mx, my)
         hover = self.menu_button.collidepoint(mx, my)
         ui.rounded(screen, self.menu_button, (78, 82, 92) if hover else (60, 63, 70), 8)
         ui.text(screen, 'Menu', 15, (245, 245, 240), self.menu_button.center, bold=True, anchor='center')
         upgrade_cost = self.session.economy.upgrade_cost(self.selected) if self.selected is not None else None
-        enabled = upgrade_cost is not None and self.session.economy.can_afford(upgrade_cost)
+        locked = self.selected is not None and self.selected.can_upgrade and not s.can_upgrade(self.selected)
+        enabled = upgrade_cost is not None and not locked and self.session.economy.can_afford(upgrade_cost)
         hover = self.upgrade_button.collidepoint(mx, my)
         fill = ((70, 150, 95) if hover else (55, 125, 80)) if enabled else (60, 63, 70)
         ui.rounded(screen, self.upgrade_button, fill, 8)
         label = ('Max level' if self.selected is not None and upgrade_cost is None
                  else f'Upgrade (${upgrade_cost})' if upgrade_cost is not None and not self.sandbox
                  else 'Upgrade (free)' if self.selected is not None else 'Select a tower')
+        if locked:
+            label=f'Clear wave {s.upgrade_unlock_wave(self.selected)}'
         ui.text(screen, label, 15, (245, 245, 240) if enabled else (140, 140, 145), self.upgrade_button.center, bold=True, anchor='center')
         if self.result is not None:
             return
+        bosses = [e for e in self.enemies if getattr(e,'is_boss',False) and e.alive]
+        if bosses:
+            boss = min(bosses,key=lambda e:e.total-e.progress)
+            label=f'{BOSS_NAMES[boss.car_type]}  {boss.hp:g}/{boss.max_hp:g} HP | Escape = defeat'
+            ui.rounded(screen,(200,48,560,34),(50,22,27),7)
+            pygame.draw.rect(screen,(175,53,61),ui.scaled((206,75,548*boss.hp/boss.max_hp,4)))
+            ui.text(screen,label,14,ui.WHITE,(480,61),bold=True,anchor='center')
         preview = s.next_wave()
         if s.between_waves:
             banner = 'Place your defenses, then press Enter' if s.awaiting_start else f'Wave {s.wave+1} starting in {max(1, round(s.break_timer+0.49))}'
             if preview is not None:
-                banner += f'   ·   {preview.count} enemies, {preview.hp} HP each'
+                banner += f'   ·   {preview.count} cars, base HP {preview.hp}'
             if self.sandbox:
                 banner += '   ·   N to start now'
             width = ui.text_width(banner, 15, True)+40
             ui.rounded(screen, (480-width/2, 14, width, 34), (30, 50, 104, 225), 17)
             ui.text(screen, banner, 15, ui.WHITE, (480, 31), bold=True, anchor='center')
+            if preview:
+                ui.text(screen,wave_description(preview.wave,self.difficulty['name']),14,(255,228,166),(480,60),bold=True,anchor='center')
         elif preview is not None:
-            label = f'Next: wave {preview.wave}  ·  {preview.count} × {preview.hp} HP'
+            label = f'Next: wave {preview.wave}  ·  {preview.count} cars, base HP {preview.hp}'
             width = ui.text_width(label, 13, True)+28
             ui.rounded(screen, (MAP_SIZE[0]-width-12, 12, width, 28), (30, 50, 104, 200), 14)
             ui.text(screen, label, 13, ui.WHITE, (MAP_SIZE[0]-12-width/2, 26), bold=True, anchor='center')
@@ -534,8 +610,12 @@ class GameScreen:
         r = self.result
         ui.dim(screen, (20, 14, 6, 140))
         ui.card(screen, (300, 120, 360, 364))
+        flawless = r.won and r.lives_lost == 0 and not self.sandbox
+        if flawless:
+            pygame.draw.rect(screen,(199,152,45),ui.scaled((300,120,360,364)),ui.px(3),border_radius=ui.px(14))
         won_color = WIN_COLOR if r.won else LOSS_COLOR
-        ui.text(screen, 'Victory!' if r.won else 'Defeat', 32, won_color, (480, 168), bold=True, anchor='center')
+        ui.text(screen, 'Flawless Victory!' if flawless else 'Victory!' if r.won else 'Defeat',
+                28 if flawless else 32, (176,128,30) if flawless else won_color, (480, 168), bold=True, anchor='center')
         ui.chip(screen, self.difficulty['name'].upper(), self.difficulty['color'], (480, 196), anchor='midtop')
         rows = (('Score', f'{r.score:,}'), ('Time', format_time(r.time_seconds)), ('Lives lost', str(r.lives_lost)),
                 ('Waves survived', f'{r.waves_cleared}/{self.session.clear_wave}'), ('Kills', str(r.kills)))

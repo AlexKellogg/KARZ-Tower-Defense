@@ -173,17 +173,18 @@ class LocalBackend(Backend):
             where += ' AND r.difficulty = ?'
             params.append(difficulty)
         rows = self.db.execute(f'''
-            SELECT username, {column}, difficulty, played_at FROM (
+            SELECT username, {column}, difficulty, played_at, flawless FROM (
                 SELECT a.username AS username, r.score AS score, r.time_seconds AS time_seconds,
                        r.lives_lost AS lives_lost, r.waves_cleared AS waves_cleared, r.kills AS kills,
                        r.difficulty AS difficulty, r.played_at AS played_at, r.id AS run_id,
+                       (r.won = 1 AND r.lives_lost = 0 AND r.mode = 'regular') AS flawless,
                        ROW_NUMBER() OVER (PARTITION BY r.account_id ORDER BY {order}, r.played_at, r.id) AS pick
                 FROM runs r JOIN accounts a ON a.id = r.account_id
                 WHERE 1 = 1 {only_wins} {where})
             WHERE pick = 1
             ORDER BY {order}, played_at, run_id
             LIMIT ?''', (*params, limit)).fetchall()
-        return [LeaderboardEntry(i+1, *row) for i, row in enumerate(rows)]
+        return [LeaderboardEntry(i+1, *row[:-1], bool(row[-1])) for i, row in enumerate(rows)]
 
     def list_accounts(self, requester):
         self._require_admin(requester)

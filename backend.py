@@ -69,6 +69,7 @@ class LeaderboardEntry:
     value: float
     difficulty: str
     played_at: str
+    flawless: bool = False
 
 
 CHECKPOINT_VERSION = 1
@@ -94,7 +95,12 @@ def checkpoint_json(difficulty, mode, state):
     if not isinstance(towers, list) or len(towers) > MAX_CHECKPOINT_TOWERS:
         raise invalid
     for tower in towers:
-        if not isinstance(tower, dict) or not {'x','y','level'} <= set(tower) or set(tower)-{'x','y','level','type'}:
+        if not isinstance(tower, dict) or not {'x','y','level'} <= set(tower) or set(tower)-{'x','y','level','type','priority','invested'}:
+            raise invalid
+        invested = tower.get('invested',0)
+        if isinstance(invested,bool) or not isinstance(invested,int) or not 0 <= invested <= 100000:
+            raise invalid
+        if tower.get('priority','first') not in ('first','last','near','far','random','strongest','weakest'):
             raise invalid
         if tower.get('type','cannon') not in ('cannon','cryo','mortar'):
             raise invalid
