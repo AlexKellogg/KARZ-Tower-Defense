@@ -54,6 +54,13 @@ Target priorities are First, Last, Near, Far, Random, Strongest, and Weakest. No
 
 Progress saves after cleared waves. Continuing a checkpoint resumes at the next wave; leaving mid-wave replays that wave. Offline accounts live in `~/.karz_td/accounts.db`, outside the repository. Local accounts and server accounts are separate.
 
+## Profile
+
+Click the person icon in the top-right of the home screen to open your **Profile**. It shows your name, username,
+email, role (Player or Admin) and join date, plus your best score, games played, wins and total kills, your best
+score on each map (regular games only), and every achievement with the date you unlocked it.
+**Edit account** opens the account settings. With the server, the stats come from `GET /me/stats`.
+
 ## Repository layout
 
 ```text
