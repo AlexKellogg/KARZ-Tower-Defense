@@ -12,6 +12,8 @@ branch_labels = None
 depends_on = None
 
 
+# adds the mode column so sandbox games get their own leaderboards
+# older games default to regular since sandbox didnt exist yet
 def upgrade():
     with op.batch_alter_table('runs', schema=None) as batch_op:
         batch_op.add_column(sa.Column('mode', sa.String(length=10), server_default='regular', nullable=False))

@@ -63,6 +63,7 @@ class LocalBackend(Backend):
             kills INTEGER NOT NULL,
             played_at TEXT NOT NULL,
             mode TEXT NOT NULL DEFAULT 'regular')''')
+        # older save files dont have the mode column so we add it in and old games count as regular
         if 'mode' not in {row[1] for row in self.db.execute('PRAGMA table_info(runs)')}:
             self.db.execute("ALTER TABLE runs ADD COLUMN mode TEXT NOT NULL DEFAULT 'regular'")
         self.db.execute('''CREATE TABLE IF NOT EXISTS checkpoints (
@@ -218,6 +219,8 @@ class LocalBackend(Backend):
         self.db.commit()
         return self._get(account_id)
 
+    # offline version of save and continue
+    # insert or replace keeps just one save per map per mode
     def save_checkpoint(self, account, difficulty, mode, state):
         text = checkpoint_json(difficulty, mode, state)
         if difficulty not in self.unlocked_difficulties(account):

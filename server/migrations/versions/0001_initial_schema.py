@@ -12,6 +12,7 @@ branch_labels = None
 depends_on = None
 
 
+# the starting tables accounts runs and tokens
 def upgrade():
     op.create_table('accounts',
     sa.Column('id', sa.Integer(), nullable=False),

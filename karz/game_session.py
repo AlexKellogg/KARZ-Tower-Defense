@@ -23,9 +23,11 @@ def wave_clear_bonus(wave):
 
 STARTING_CASH = {'Easy':150, 'Medium':150, 'Hard':180, 'Impossible':200}
 POINTS_PER_LIFE_LEFT = 25
+# the speeds the speed button cycles through
 SPEEDS = (1, 2, 3)
 
 
+# what the next wave preview shows you how many cars plus their health and speed
 @dataclass(frozen=True)
 class WavePreview:
     wave: int
@@ -107,6 +109,8 @@ class GameSession:
         self.leaked = 0
         self.status = 'playing'
 
+    # rebuilds a game from a save so you start right after the last wave you cleared
+    # if the save is from an old version or the wave makes no sense we throw it out
     @classmethod
     def resume(cls, difficulty, state, sandbox=False):
         session = cls(difficulty, sandbox=sandbox)
@@ -125,6 +129,7 @@ class GameSession:
         session.break_timer = WAVE_BREAK
         return session
 
+    # packs up everything needed to continue later after you clear a wave
     def snapshot(self):
         return {'version': CHECKPOINT_VERSION, 'wave': self.waves_cleared, 'lives': self.lives, 'kills': self.kills,
                 'leaked': self.leaked, 'money': self.economy.money, 'elapsed': round(self.elapsed, 2),
@@ -162,6 +167,7 @@ class GameSession:
             return round((BASE_HP+HP_PER_WAVE*wave)*self.rules.hp_multiplier),BASE_SPEED*self.rules.speed_multiplier
         return regular_enemy_stats(self.difficulty,wave)
 
+    # info for the wave preview or None if theres no next wave
     def next_wave(self):
         upcoming = self.wave+1
         if self.finished or (not self.sandbox and upcoming > self.clear_wave):
@@ -229,6 +235,8 @@ class GameSession:
                          self.leaked, self.waves_cleared, self.kills, sandbox=self.sandbox)
 
 
+# handles pause and speed
+# at 2x or 3x we just run the same game update 2 or 3 times a frame so nothing gets skipped
 class GameClock:
     def __init__(self):
         self.paused = False
