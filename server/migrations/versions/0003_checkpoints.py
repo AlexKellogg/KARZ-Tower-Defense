@@ -12,6 +12,7 @@ branch_labels = None
 depends_on = None
 
 
+# adds the checkpoints table for save and continue with one save per player per map per mode
 def upgrade():
     op.create_table('checkpoints',
     sa.Column('account_id', sa.Integer(), nullable=False),

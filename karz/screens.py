@@ -40,6 +40,8 @@ class App:
         self.account = None
         self.go(LoginScreen(self))
 
+    # starts a game and hooks it up to the backend
+    # record saves the finished game and checkpoint saves or clears your progress after each wave
     def play(self, difficulty, sandbox=False, resume=None):
         name, mode = difficulty['name'], 'sandbox' if sandbox else 'regular'
 
@@ -295,6 +297,8 @@ class MapSelectScreen:
         self.new_button = Button((330, 362, 142, 44), 'New game', 'secondary')
         self.continue_button = Button((488, 362, 142, 44), 'Continue')
 
+    # if you have a save for this map we ask if you wanna continue
+    # otherwise it just starts a new game
     def start(self, difficulty, sandbox=False):
         mode = 'sandbox' if sandbox else 'regular'
         try:
@@ -308,6 +312,7 @@ class MapSelectScreen:
         else:
             self.app.play(difficulty)
 
+    # continue loads your save and new game deletes it first so the old one doesnt come back
     def handle_prompt(self, event):
         difficulty, sandbox, saved = self.prompt
         if self.continue_button.clicked(event) or pressed_enter(event):
@@ -406,6 +411,8 @@ class MapSelectScreen:
             self.draw_prompt(screen)
 
 
+# regular and sandbox have different leaderboards
+# sandbox goes forever so most waves makes more sense there than best time
 BOARD_TABS = {
     'regular': (('score', 'Top score'), ('time', 'Best time'), ('lives', 'Fewest lives lost')),
     'sandbox': (('waves', 'Most waves'), ('score', 'Top score')),

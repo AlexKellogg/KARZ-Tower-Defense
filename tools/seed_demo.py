@@ -1,4 +1,4 @@
-"""Fill a KARZ database with sample players, scores, and achievements for demos."""
+# fills a karz database with fake players scores and achievements so the leaderboards arent empty for demos
 import argparse
 import os
 import random
@@ -18,6 +18,7 @@ LIVES = 20
 DEFAULT_PASSWORD = 'karzdemo123'
 
 
+# makes random names and usernames and skips any username we already used
 def people(count, rng):
     seen = set()
     while len(seen) < count:
@@ -29,6 +30,8 @@ def people(count, rng):
         yield f'{first} {last}', username, f'{username.lower()}@example.com'
 
 
+# fakes one game based on how good the player is
+# harder maps make it tougher to win and the score uses the same math as the real game
 def play(difficulty, skill, rng, sandbox=False):
     rules = RULES[difficulty]
     challenge = DIFFICULTY_NAMES.index(difficulty)*0.18
@@ -54,6 +57,7 @@ def play(difficulty, skill, rng, sandbox=False):
     return RunResult(difficulty, won, round(points*rules.score_multiplier), seconds, lives_lost, waves, kills)
 
 
+# gives out achievements that match the games they played like first win if they won something
 def earned(runs, skill, rng):
     regular = [r for r in runs if not r.sandbox]
     ids = []
@@ -71,6 +75,8 @@ def earned(runs, skill, rng):
     return ids
 
 
+# players go through the maps in order just like real people and stop when they hit a locked one
+# running it again just logs into the same players instead of making copies
 def seed(backend, count=120, password=DEFAULT_PASSWORD, seed_value=31):
     rng = random.Random(seed_value)
     made = runs_saved = unlocked = 0

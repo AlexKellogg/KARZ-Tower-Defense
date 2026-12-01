@@ -8,6 +8,7 @@ from karz.achievements import ACHIEVEMENT_IDS
 DIFFICULTY_NAMES = ('Easy', 'Medium', 'Hard', 'Impossible')
 ROLES = ('user', 'admin')
 LEADERBOARD_KINDS = ('score', 'time', 'lives', 'waves')
+# every game is either regular which counts for unlocks or sandbox which is just for fun
 MODES = ('regular', 'sandbox')
 LEADERBOARD_SIZE = 25
 
@@ -20,6 +21,7 @@ class AccessDenied(PermissionError):
     pass
 
 
+# means the server was down so the score got saved on your computer to upload later
 class ScoreQueued(AccountError):
     pass
 
@@ -48,6 +50,7 @@ class RunResult:
     kills: int
     sandbox: bool = False
 
+    # turns the sandbox true or false into the word we save in the database
     @property
     def mode(self):
         return 'sandbox' if self.sandbox else 'regular'
@@ -82,6 +85,8 @@ class LeaderboardEntry:
     flawless: bool = False
 
 
+# limits for saved games so nobody can send the server a massive or broken save
+# if we ever change what a save looks like we bump the version and old saves just wont load
 CHECKPOINT_VERSION = 1
 MAX_CHECKPOINT_BYTES = 20_000
 MAX_CHECKPOINT_TOWERS = 300
@@ -89,6 +94,9 @@ CHECKPOINT_NUMBERS = {'wave': (1, 1000), 'lives': (0, 1000), 'kills': (0, 10**7)
                       'money': (0, 10**9), 'elapsed': (0, 10**7)}
 
 
+# checks a saved game before it gets stored and gives it back as json text
+# every number has to be in range and every tower has to be a real tower type inside the map
+# the local version and the server version both use this so they reject the exact same stuff
 def checkpoint_json(difficulty, mode, state):
     if difficulty not in DIFFICULTY_NAMES:
         raise AccountError('Unknown difficulty.')
