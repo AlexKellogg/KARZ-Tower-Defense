@@ -22,6 +22,8 @@ For a focused test: `python -m unittest tests.test_balance_pass`.
 | `python -m tools.preview --smoke` | Legacy Easy-map preview smoke check |
 | `python -m tools.make_admin EMAIL` | Promote an existing local account |
 | `python -m server.make_admin EMAIL` | Promote an existing server account |
+| `python -m tools.seed_demo` | Add 120 sample players with scores and achievements to this computer |
+| `python -m tools.seed_demo --server` | Add the same sample data to the server database (`DATABASE_URL`) |
 
 Use module commands (`-m tools...`) rather than running utility files directly. The normal game remains `python main.py`; shared hosting remains `uvicorn server.app:create_app --factory`.
 
