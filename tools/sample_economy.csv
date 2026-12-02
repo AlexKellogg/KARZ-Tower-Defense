@@ -1,0 +1,6 @@
+wave,starting_cash,kill_income,round_reward,money_spent,refunds,lives_remaining
+1,200,60,50,150,0,20
+2,160,75,60,100,0,20
+3,195,90,70,200,0,19
+4,155,110,80,250,50,17
+5,145,150,100,175,0,15
